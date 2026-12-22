@@ -11,6 +11,9 @@
 //!
 //! `CARGO_HOME="$PWD/.cargo-home" cargo run -- --snap shots/tray.png`
 
+#[cfg(verus_only)]
+mod verus_specs;
+
 mod agent;
 mod catalog;
 mod keychain;

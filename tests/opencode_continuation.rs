@@ -1,6 +1,9 @@
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
+// Verus compiles every test crate, and each crate root it compiles must import vstd.
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 #[test]
 fn saved_continuation_rechecks_version_and_bounds_inherited_stdout() {
