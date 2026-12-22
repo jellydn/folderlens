@@ -970,7 +970,7 @@ mod spots {
     verus! {
 
     /// Builds a leaf with the given flag, idle hours and gates. The text fields are empty.
-    fn spot_leaf(locked: bool, idle_h: u32, careful: Option<u32>, balanced: Option<u32>, aggressive: Option<u32>) -> (leaf: Leaf)
+    fn make_leaf(locked: bool, idle_h: u32, careful: Option<u32>, balanced: Option<u32>, aggressive: Option<u32>) -> (leaf: Leaf)
         ensures
             leaf.locked == locked,
             leaf.idle_h == idle_h,
@@ -994,7 +994,7 @@ mod spots {
     }
 
     /// Builds a hint with tier `regenerable` or `costly`, and the given day fields.
-    fn spot_hint(regenerable: bool, list_only: bool, untouched_days: Option<u32>, project_days: Option<u32>) -> (hint: Hint)
+    fn make_hint(regenerable: bool, list_only: bool, untouched_days: Option<u32>, project_days: Option<u32>) -> (hint: Hint)
         ensures
             blocks_spec(hint) == (list_only || !regenerable),
             hint.untouched_days == untouched_days,
@@ -1019,14 +1019,14 @@ mod spots {
     /// pdd_spot: an unlocked row with no gate can't tick.
     #[test]
     fn spot_no_gate_no_tick() {
-        let leaf = spot_leaf(false, 500, None, None, None);
+        let leaf = make_leaf(false, 500, None, None, None);
         runtime_assert(!can_tick(&leaf));
     }
 
     /// pdd_spot: idle hours equal to the Careful gate tick at Careful.
     #[test]
     fn spot_gate_boundary() {
-        let leaf = spot_leaf(false, 24, Some(24), None, None);
+        let leaf = make_leaf(false, 24, Some(24), None, None);
         runtime_assert(auto_tick(&leaf, Level::Careful));
     }
 
@@ -1034,7 +1034,7 @@ mod spots {
     #[cfg(pdd_refute = "gate_off_by_one")]
     #[test]
     fn refuted_gate_off_by_one() {
-        let leaf = spot_leaf(false, 23, Some(24), None, None);
+        let leaf = make_leaf(false, 23, Some(24), None, None);
         runtime_assert(auto_tick(&leaf, Level::Careful));
     }
 
@@ -1042,14 +1042,14 @@ mod spots {
     #[cfg(pdd_refute = "monotonic_drop")]
     #[test]
     fn refuted_monotonic_drop() {
-        let leaf = spot_leaf(false, 30, Some(336), Some(24), Some(1));
+        let leaf = make_leaf(false, 30, Some(336), Some(24), Some(1));
         runtime_assert(auto_tick(&leaf, Level::Balanced) && !auto_tick(&leaf, Level::Aggressive));
     }
 
     /// pdd_spot: a regenerable list-only hint is still blocked.
     #[test]
     fn spot_list_only_blocks() {
-        let hint = spot_hint(true, true, Some(7), None);
+        let hint = make_hint(true, true, Some(7), None);
         let (careful, balanced, aggressive, locked) = gates(&hint);
         runtime_assert(careful.is_none() && balanced.is_none() && aggressive.is_none() && locked);
     }
@@ -1057,7 +1057,7 @@ mod spots {
     /// pdd_spot: seven untouched days wait 168 hours for Careful and 24 for Balanced.
     #[test]
     fn spot_untouched_seven_days() {
-        let hint = spot_hint(true, false, Some(7), None);
+        let hint = make_hint(true, false, Some(7), None);
         let (careful, balanced, aggressive, locked) = gates(&hint);
         match (careful, balanced, aggressive) {
             (Some(c), Some(b), Some(a)) => runtime_assert(c == 168 && b == 24 && a == 1 && !locked),
@@ -1069,7 +1069,7 @@ mod spots {
     #[cfg(pdd_refute = "balanced_over_careful")]
     #[test]
     fn refuted_balanced_over_careful() {
-        let hint = spot_hint(true, false, Some(0), None);
+        let hint = make_hint(true, false, Some(0), None);
         let (careful, balanced, _, _) = gates(&hint);
         match (careful, balanced) {
             (Some(c), Some(b)) => runtime_assert(c == 0 && b == 24),
@@ -1080,7 +1080,7 @@ mod spots {
     /// pdd_spot: a very large day count saturates at u32::MAX hours.
     #[test]
     fn spot_days_saturate() {
-        let hint = spot_hint(true, false, Some(200_000_000), None);
+        let hint = make_hint(true, false, Some(200_000_000), None);
         let (careful, balanced, aggressive, locked) = gates(&hint);
         match (careful, balanced, aggressive) {
             (Some(c), Some(b), Some(a)) => runtime_assert(c == 4_294_967_295 && b == 24 && a == 1 && !locked),
@@ -1092,7 +1092,7 @@ mod spots {
     /// pdd_spot: a locked row with open gates can't tick at any level.
     #[test]
     fn spot_locked_no_tick() {
-        let leaf = spot_leaf(true, 500, Some(24), Some(24), Some(1));
+        let leaf = make_leaf(true, 500, Some(24), Some(24), Some(1));
         runtime_assert(!can_tick(&leaf));
         runtime_assert(!auto_tick(&leaf, Level::Aggressive));
     }
@@ -1101,14 +1101,14 @@ mod spots {
     #[cfg(pdd_refute = "locked_ticks")]
     #[test]
     fn refuted_locked_ticks() {
-        let leaf = spot_leaf(true, 500, Some(24), Some(24), Some(1));
+        let leaf = make_leaf(true, 500, Some(24), Some(24), Some(1));
         runtime_assert(can_tick(&leaf));
     }
 
     /// pdd_spot: a row with only an Aggressive gate can tick, and only Aggressive ticks it.
     #[test]
     fn spot_aggressive_only_gate() {
-        let leaf = spot_leaf(false, 5, None, None, Some(1));
+        let leaf = make_leaf(false, 5, None, None, Some(1));
         runtime_assert(can_tick(&leaf));
         runtime_assert(auto_tick(&leaf, Level::Aggressive));
         runtime_assert(!auto_tick(&leaf, Level::Balanced));
@@ -1117,7 +1117,7 @@ mod spots {
     /// pdd_spot: an open gate that the level does not read does not tick the row.
     #[test]
     fn spot_unread_gate_ignored() {
-        let leaf = spot_leaf(false, 500, None, Some(24), None);
+        let leaf = make_leaf(false, 500, None, Some(24), None);
         runtime_assert(!auto_tick(&leaf, Level::Careful));
         runtime_assert(auto_tick(&leaf, Level::Balanced));
     }
@@ -1125,7 +1125,7 @@ mod spots {
     /// pdd_spot: the smallest day count whose hours pass u32::MAX saturates.
     #[test]
     fn spot_days_saturate_edge() {
-        let hint = spot_hint(true, false, Some(178_956_971), None);
+        let hint = make_hint(true, false, Some(178_956_971), None);
         let (careful, _, _, _) = gates(&hint);
         match careful {
             Some(c) => runtime_assert(c == 4_294_967_295),
@@ -1137,7 +1137,7 @@ mod spots {
     #[cfg(pdd_refute = "untouched_careful_day")]
     #[test]
     fn refuted_untouched_careful_day() {
-        let hint = spot_hint(true, false, Some(7), None);
+        let hint = make_hint(true, false, Some(7), None);
         let (careful, _, _, _) = gates(&hint);
         match careful {
             Some(c) => runtime_assert(c == 24),
@@ -1148,7 +1148,7 @@ mod spots {
     /// pdd_spot: fourteen project days wait 336 hours for Balanced, with no Careful gate.
     #[test]
     fn spot_project_fourteen_days() {
-        let hint = spot_hint(true, false, None, Some(14));
+        let hint = make_hint(true, false, None, Some(14));
         let (careful, balanced, aggressive, locked) = gates(&hint);
         match (balanced, aggressive) {
             (Some(b), Some(a)) => runtime_assert(careful.is_none() && b == 336 && a == 1 && !locked),
@@ -1160,7 +1160,7 @@ mod spots {
     #[cfg(pdd_refute = "project_balanced_day")]
     #[test]
     fn refuted_project_balanced_day() {
-        let hint = spot_hint(true, false, None, Some(14));
+        let hint = make_hint(true, false, None, Some(14));
         let (_, balanced, _, _) = gates(&hint);
         match balanced {
             Some(b) => runtime_assert(b == 24),
