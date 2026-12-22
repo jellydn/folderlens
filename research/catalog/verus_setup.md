@@ -8,15 +8,30 @@
 - `pdd-kit tool verus ready` reports: "no crate sets [package.metadata.verus] yet". The pinned Verus is 0.2026.11.29.f823b28 with Rust 1.100.0. The project pins Rust 1.99.1 in `rust-toolchain.toml`.
 - The crate is one binary crate. It depends on `rune` from git, `security-framework`, `ureq`, and macOS-only `block2` and `libc`. `cargo verus verify` must build all of them.
 
-## Source changes that proving needs (not made: the request was plan only)
+## Setup done
 
-1. Add `[package.metadata.verus] verify = true` and a `vstd` dependency to `Cargo.toml` (`pdd-kit tool verus scaffold --crate .`).
-2. Put `Level`, `Leaf`, `Hint`, `blocks`, `can_tick`, `auto_tick` and `gates` inside a `verus!` block in `src/catalog.rs`, so Verus sees the fields. `Leaf` and `Hint` hold `String` and `Vec<String>` fields.
-3. Add the contracts from the three plans, the spec functions `gate_open`, `ticks_at`, `blocks_spec` and `sat_hours`, and the lemma `lemma_ticks_monotonic`.
-4. Add the `pdd_spot` tests and the `pdd_refute` twins that the plans tag `@planned`.
+- `pdd-kit tool verus install` installed Verus 0.2026.11.29.f823b28. `rustup component add rust-src --toolchain 1.100.0-aarch64-apple-darwin` added the standard library source that the trust account reads.
+- `pdd-kit tool verus scaffold --crate .` added `vstd`, `[package.metadata.verus]` and the cfg lint to `Cargo.toml`, and `src/verus_specs.rs`.
+- `tests/opencode_continuation.rs` imports `vstd::prelude::*`, because Verus compiles every test crate.
+- `can_tick`, `auto_tick` and `gates` carry their contracts as planning stubs (`external_body`). `blocks` is trusted.
+- The repository's `target` link pointed to a folder that did not exist. Creating that folder fixed the build.
+- The trust account reads the build tools from `PATH`. mise shims made it fail. The checks ran with the mise folders taken off `PATH`.
 
-## Hypotheses to probe before proving
+## Probe results
 
-- Verus may refuse `[..].into_iter().flatten().any(|hours| ..)` in `auto_tick`. If so, change that expression alone to an explicit `match`.
-- Verus may not read `hint.tier != "regenerable"` on a `String`. If so, `blocks` gets a `// TRUSTED:` contract, or a spec on `hint.tier@`.
-- `saturating_mul` on `u32` needs a vstd spec. If vstd has none, the proof needs a trusted contract for it in `src/verus_specs.rs`.
+- Refused: `gates.into_iter().flatten().any(|hours| leaf.idle_h >= hours)`. Verus says "`core::iter::adapters::flatten::Flatten` is not supported" and "`core::array::iter::IntoIter` is not supported".
+- Verified: an explicit `match` on the level with a gate helper `open_at`, against `ticks_at` (probe: 7 verified, 0 errors before the `blocks` probe).
+- Verified: `days.saturating_mul(24)` against `sat_hours`, and `24.min(c)`.
+- Failed: `h.tier != "regenerable"` against `r == (h.tier@ != "regenerable"@)`. So `blocks` is a trusted piece.
+
+## Check results
+
+- `pdd-kit tool verus trust --crate . --files src/catalog.rs,src/verus_specs.rs`: exit 0, "trust account: justified". All 6 refuted twins fail, as they must.
+- `pdd-kit tool verus mutate --kind spec` on `src/catalog.rs`: 30 mutants, 22 killed, 4 survived, 4 unviable, score 85%. The 4 survivors are claimed equivalent: `u32::MAX % 24 == 15`, so `>` and `>=` agree in `sat_hours`; at 24 both branches of the Balanced `if` give 24; and `balanced <= careful` follows from the untouched-days clause. `spec-quality` reports PENDING REVIEW until an independent reviewer confirms these claims.
+- `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets` pass.
+
+## Still to do before ready to prove
+
+- Two independent reviewers from model families other than Claude, and their confirmation of the 4 equivalence claims.
+- A full mutation run on the final source, then `spec-quality`.
+- The owner's answer on the `auto_tick` iterator change.

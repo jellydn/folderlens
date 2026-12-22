@@ -33,9 +33,11 @@ Scope: the body of `auto_tick` in `src/catalog.rs`, with `can_tick` as a checked
 
 ## Decisions
 
+- **May planning edit the source?** Options: documentation only, or contracts and Verus setup in `src/catalog.rs` and `Cargo.toml`. **Answer:** Add the contracts to `catalog.rs` and `Cargo.toml`, then run the checks. [chat, 22 Dec 15:42 UTC](pdd-chat:pk2533436e?at=2026-12-22T15%3A42%3A44.271Z)
 - **Which tool checks this function?** Verus, in place. (Assumed decision.)
+- **Is `blocks` trusted?** Yes. vstd has no spec for comparing a `String` with a `&str`. A probe of `r == (tier@ != "regenerable"@)` failed its postcondition. (Assumed decision.)
 - **Is monotonic ticking about one row or about the whole list?** The plan states it for one row at fixed idle hours: if Careful ticks it, Balanced ticks it, and if Balanced ticks it, Aggressive ticks it. This holds for any gate values, also when balanced is greater than careful. (Assumed decision.)
-- **Does the iterator chain stay?** Verus may refuse `[..].into_iter().flatten().any(|hours| ..)`. If a probe shows that, the plan proposes a change to that expression alone: an explicit `match` on the three gates. The owner must agree to this source change. (Still open.)
+- **Does the iterator chain stay?** Verus refuses it: "`core::iter::adapters::flatten::Flatten` is not supported" and "`core::array::iter::IntoIter` is not supported". The plan proposes to change that expression alone to an explicit `match` on the level, with a small gate helper. A probe of that form verified. The owner must agree before the proof step. (Still open.)
 
 # Entrypoints
 
@@ -48,10 +50,9 @@ Scope: the body of `auto_tick` in `src/catalog.rs`, with `can_tick` as a checked
 <details>
 <summary>Formal spec</summary>
 
-Not written yet. Proposed contract for `src/catalog.rs`:
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
 
 ```rust
-// proposed
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
     ensures
         // A locked item never ticks.
@@ -60,13 +61,43 @@ pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
         level == Level::None ==> !r,
         // A level ticks a row only when the row can tick and a gate that the level reads is open.
         r == ticks_at(*leaf, level),
+```
 
-// proposed
+[`src/catalog.rs:169-173`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L169-L173)
+
+```rust
 pub proof fn lemma_ticks_monotonic(leaf: Leaf)
     ensures
         // Ticks are monotonic from Careful to Balanced to Aggressive.
         ticks_at(leaf, Level::Careful) ==> ticks_at(leaf, Level::Balanced),
         ticks_at(leaf, Level::Balanced) ==> ticks_at(leaf, Level::Aggressive),
+```
+
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+
+```rust
+pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
+    &&& !leaf.locked
+    &&& (leaf.careful is Some || leaf.balanced is Some || leaf.aggressive is Some)
+    &&& match level {
+        Level::None => false,
+        Level::Careful => gate_open(leaf.careful, leaf.idle_h),
+        Level::Balanced => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h),
+        Level::Aggressive => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h)
+            || gate_open(leaf.aggressive, leaf.idle_h),
+    }
+}
+```
+
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+
+```rust
+pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {
+    match gate {
+        Some(hours) => idle_h >= hours,
+        None => false,
+    }
+}
 ```
 
 </details>
@@ -87,7 +118,16 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+
+```rust
+pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
+    ensures
+        // A locked item never ticks.
+        leaf.locked ==> !r,
+        level == Level::None ==> !r,
+        r == ticks_at(*leaf, level),
+```
 
 **Tests**
 
@@ -95,9 +135,22 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a toolchain folder stays unticked at Aggressive</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a toolchain folder stays unticked at Aggressive
   Given the toolchain fixture row is locked
+  When  auto_tick reads it at level Aggressive
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a locked row with open gates is not ticked at Aggressive</summary>
+
+```gherkin
+@test @proved @spot_locked_no_tick
+Scenario: a locked row with open gates is not ticked at Aggressive
+  Given a locked leaf with idle 500 hours and gates Some(24), Some(24), Some(1)
   When  auto_tick reads it at level Aggressive
   Then  it returns false
 ```
@@ -118,7 +171,16 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+
+```rust
+pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
+    ensures
+        leaf.locked ==> !r,
+        // Level None never ticks.
+        level == Level::None ==> !r,
+        r == ticks_at(*leaf, level),
+```
 
 **Tests**
 
@@ -126,7 +188,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: an old log folder is not ticked at None</summary>
 
 ```gherkin
-@test @planned @a_parent_absorbs_its_child_and_a_running_path_stays_locked
+@unit @passed @a_parent_absorbs_its_child_and_a_running_path_stays_locked
 Scenario: an old log folder is not ticked at None
   Given the logs fixture row is unlocked with careful Some(168) and open
   When  auto_tick reads it at level None
@@ -151,7 +213,43 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+
+```rust
+pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
+    ensures
+        leaf.locked ==> !r,
+        level == Level::None ==> !r,
+        // A level ticks a row only when the row can tick and a gate that the level reads is open.
+        r == ticks_at(*leaf, level),
+```
+
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+
+```rust
+pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
+    &&& !leaf.locked
+    &&& (leaf.careful is Some || leaf.balanced is Some || leaf.aggressive is Some)
+    &&& match level {
+        Level::None => false,
+        Level::Careful => gate_open(leaf.careful, leaf.idle_h),
+        Level::Balanced => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h),
+        Level::Aggressive => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h)
+            || gate_open(leaf.aggressive, leaf.idle_h),
+    }
+}
+```
+
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+
+```rust
+pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {
+    match gate {
+        Some(hours) => idle_h >= hours,
+        None => false,
+    }
+}
+```
 
 **Tests**
 
@@ -159,7 +257,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a fresh build waits for Aggressive</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a fresh build waits for Aggressive
   Given the build fixture row with no day field and idle 2 hours
   When  auto_tick reads it at level Balanced and at level Aggressive
@@ -172,7 +270,7 @@ Scenario: a fresh build waits for Aggressive
 <summary>Scenario: an open gate at exactly its hour count ticks</summary>
 
 ```gherkin
-@test @planned @spot_gate_boundary
+@test @proved @spot_gate_boundary
 Scenario: an open gate at exactly its hour count ticks
   Given an unlocked leaf with idle 24 hours and gates Some(24), None, None
   When  auto_tick reads it at level Careful
@@ -185,11 +283,37 @@ Scenario: an open gate at exactly its hour count ticks
 <summary>Scenario: one hour short of the gate still ticks (wrong)</summary>
 
 ```gherkin
-@test @planned @refuted_gate_off_by_one
+@test @refuted @refuted_gate_off_by_one
 Scenario: one hour short of the gate still ticks (wrong)
   Given an unlocked leaf with idle 23 hours and gates Some(24), None, None
   When  auto_tick reads it at level Careful
   Then  it returns true
+```
+
+</details>
+
+<details>
+<summary>Scenario: an open gate that the level does not read does not tick</summary>
+
+```gherkin
+@test @proved @spot_unread_gate_ignored
+Scenario: an open gate that the level does not read does not tick
+  Given an unlocked leaf with idle 500 hours and gates None, Some(24), None
+  When  auto_tick reads it at level Careful and at level Balanced
+  Then  Careful returns false and Balanced returns true
+```
+
+</details>
+
+<details>
+<summary>Scenario: only Aggressive ticks a row with only an Aggressive gate</summary>
+
+```gherkin
+@test @proved @spot_aggressive_only_gate
+Scenario: only Aggressive ticks a row with only an Aggressive gate
+  Given an unlocked leaf with idle 5 hours and gates None, None, Some(1)
+  When  auto_tick reads it at level Balanced and at level Aggressive
+  Then  Balanced returns false and Aggressive returns true
 ```
 
 </details>
@@ -210,7 +334,52 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed lemma above.
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+
+```rust
+pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
+    ensures
+        leaf.locked ==> !r,
+        level == Level::None ==> !r,
+        r == ticks_at(*leaf, level),
+```
+
+[`src/catalog.rs:169-173`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L169-L173)
+
+```rust
+pub proof fn lemma_ticks_monotonic(leaf: Leaf)
+    ensures
+        // Ticks are monotonic from Careful to Balanced to Aggressive.
+        ticks_at(leaf, Level::Careful) ==> ticks_at(leaf, Level::Balanced),
+        ticks_at(leaf, Level::Balanced) ==> ticks_at(leaf, Level::Aggressive),
+```
+
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+
+```rust
+pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
+    &&& !leaf.locked
+    &&& (leaf.careful is Some || leaf.balanced is Some || leaf.aggressive is Some)
+    &&& match level {
+        Level::None => false,
+        Level::Careful => gate_open(leaf.careful, leaf.idle_h),
+        Level::Balanced => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h),
+        Level::Aggressive => gate_open(leaf.careful, leaf.idle_h) || gate_open(leaf.balanced, leaf.idle_h)
+            || gate_open(leaf.aggressive, leaf.idle_h),
+    }
+}
+```
+
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+
+```rust
+pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {
+    match gate {
+        Some(hours) => idle_h >= hours,
+        None => false,
+    }
+}
+```
 
 **Tests**
 
@@ -218,7 +387,7 @@ Not written yet. See the proposed lemma above.
 <summary>Scenario: a dependency folder ticks at Balanced but not at Careful</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a dependency folder ticks at Balanced but not at Careful
   Given the deps fixture row with project days 14 and idle 20 days
   When  auto_tick reads it at level Careful and at level Balanced
@@ -231,7 +400,7 @@ Scenario: a dependency folder ticks at Balanced but not at Careful
 <summary>Scenario: Balanced ticks but Aggressive does not (wrong)</summary>
 
 ```gherkin
-@test @planned @refuted_monotonic_drop
+@test @refuted @refuted_monotonic_drop
 Scenario: Balanced ticks but Aggressive does not (wrong)
   Given an unlocked leaf with idle 30 hours and gates Some(336), Some(24), Some(1)
   When  auto_tick reads it at level Balanced and at level Aggressive

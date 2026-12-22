@@ -33,6 +33,7 @@ Scope: the body of `gates` in `src/catalog.rs`, with `blocks` as its callee. Pre
 
 ## Decisions
 
+- **May planning edit the source?** Options: documentation only, or contracts and Verus setup in `src/catalog.rs` and `Cargo.toml`. **Answer:** Add the contracts to `catalog.rs` and `Cargo.toml`, then run the checks. [chat, 22 Dec 15:42 UTC](pdd-chat:pk2533436e?at=2026-12-22T15%3A42%3A44.271Z)
 - **Does a module-private helper get its own plan?** `gates` is private to `catalog`. The owner named it, so it gets its own pair. Its callers are `assemble` and, through it, `load_live` and `refresh_live`. (Assumed decision.)
 - **What does "saturating_mul does not overflow" promise?** `saturating_mul` can't wrap by its definition. The plan states the stronger rule: the hour count is exactly `min(days × 24, u32::MAX)`. (Assumed decision.)
 - **Must Aggressive wait no longer than Balanced?** With untouched or project days 0, Balanced waits 0 hours and Aggressive waits 1 hour. `auto_tick` still ticks monotonically, because a higher level reads every lower gate. Today `RULES` uses only 7 and 14 days. (Still open.)
@@ -48,10 +49,9 @@ Scope: the body of `gates` in `src/catalog.rs`, with `blocks` as its callee. Pre
 <details>
 <summary>Formal spec</summary>
 
-Not written yet. Proposed contract for `src/catalog.rs`:
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
 
 ```rust
-// proposed
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
     ensures
         // A blocked hint gets no gates.
@@ -59,20 +59,40 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
         // An open hint gets an Aggressive gate of one hour and is not marked locked.
         !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
         // Balanced waits no longer than Careful.
-        (r.0 is Some && r.1 is Some) ==> r.1->Some_0 <= r.0->Some_0,
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
         // A day count becomes its hours, saturated at u32::MAX.
-        !blocks_spec(*hint) && hint.untouched_days is Some ==>
-            r.0 == Some(sat_hours(hint.untouched_days->Some_0)) && r.1 == Some(min(24, sat_hours(hint.untouched_days->Some_0))),
-        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==>
-            r.0 is None && r.1 == Some(sat_hours(hint.project_days->Some_0)),
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
         // An open hint with no day field waits 24 hours for Balanced.
-        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==>
-            r.0 is None && r.1 == Some(24u32),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
 
-// proposed
-spec fn sat_hours(days: u32) -> u32 {
-    if days as int * 24 > u32::MAX as int { u32::MAX } else { (days * 24) as u32 }
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+
+```rust
+spec fn blocks_spec(hint: Hint) -> bool {
+    hint.list_only || hint.tier@ != "regenerable"@
 }
+```
+
+[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L91-L93)
+
+```rust
+spec fn sat_hours(days: u32) -> u32 {
+    if days * 24 > u32::MAX { u32::MAX } else { (days * 24) as u32 }
+}
+```
+
+[`src/catalog.rs:474-477`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L474-L477)
+
+```rust
+fn blocks(hint: &Hint) -> (r: bool)
+    ensures
+        // Note: the hint is blocked exactly when it is list-only or its tier is not regenerable.
+        r == blocks_spec(*hint),
 ```
 
 </details>
@@ -92,7 +112,30 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+
+```rust
+fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
+    ensures
+        // A blocked hint gets no gates.
+        blocks_spec(*hint) ==> r == (None::<u32>, None::<u32>, None::<u32>, true),
+        !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
+
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+
+```rust
+spec fn blocks_spec(hint: Hint) -> bool {
+    hint.list_only || hint.tier@ != "regenerable"@
+}
+```
 
 **Tests**
 
@@ -100,7 +143,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a toolchain hint locks its row</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a toolchain hint locks its row
   Given the rustup hint with tier costly and list-only true
   When  assemble builds the toolchain row through gates
@@ -113,7 +156,7 @@ Scenario: a toolchain hint locks its row
 <summary>Scenario: a regenerable list-only hint is still blocked</summary>
 
 ```gherkin
-@test @planned @spot_list_only_blocks
+@test @proved @spot_list_only_blocks
 Scenario: a regenerable list-only hint is still blocked
   Given a hint with tier regenerable, list-only true and untouched days 7
   When  gates reads the hint
@@ -136,7 +179,30 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+
+```rust
+fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
+    ensures
+        blocks_spec(*hint) ==> r == (None::<u32>, None::<u32>, None::<u32>, true),
+        // An open hint gets an Aggressive gate of one hour and is not marked locked.
+        !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
+
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+
+```rust
+spec fn blocks_spec(hint: Hint) -> bool {
+    hint.list_only || hint.tier@ != "regenerable"@
+}
+```
 
 **Tests**
 
@@ -144,7 +210,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a fresh build folder ticks at Aggressive after two hours</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a fresh build folder ticks at Aggressive after two hours
   Given the cargo-target hint with no day field and a build row idle 2 hours
   When  assemble builds the row through gates
@@ -168,7 +234,22 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+
+```rust
+fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
+    ensures
+        blocks_spec(*hint) ==> r == (None::<u32>, None::<u32>, None::<u32>, true),
+        !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
+        // Balanced waits no longer than Careful.
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
 
 **Tests**
 
@@ -176,7 +257,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: seven untouched days wait a week for Careful and a day for Balanced</summary>
 
 ```gherkin
-@test @planned @spot_untouched_seven_days
+@test @proved @spot_untouched_seven_days
 Scenario: seven untouched days wait a week for Careful and a day for Balanced
   Given an open hint with untouched days 7
   When  gates reads the hint
@@ -189,7 +270,7 @@ Scenario: seven untouched days wait a week for Careful and a day for Balanced
 <summary>Scenario: Balanced waits longer than Careful (wrong)</summary>
 
 ```gherkin
-@test @planned @refuted_balanced_over_careful
+@test @refuted @refuted_balanced_over_careful
 Scenario: Balanced waits longer than Careful (wrong)
   Given an open hint with untouched days 0
   When  gates reads the hint
@@ -215,7 +296,38 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+
+```rust
+fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
+    ensures
+        blocks_spec(*hint) ==> r == (None::<u32>, None::<u32>, None::<u32>, true),
+        !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
+        // A day count becomes its hours, saturated at u32::MAX.
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
+
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+
+```rust
+spec fn blocks_spec(hint: Hint) -> bool {
+    hint.list_only || hint.tier@ != "regenerable"@
+}
+```
+
+[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L91-L93)
+
+```rust
+spec fn sat_hours(days: u32) -> u32 {
+    if days * 24 > u32::MAX { u32::MAX } else { (days * 24) as u32 }
+}
+```
 
 **Tests**
 
@@ -223,7 +335,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: fourteen project days wait two weeks for Balanced</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: fourteen project days wait two weeks for Balanced
   Given the node-modules hint with project days 14
   When  assemble builds the deps row through gates
@@ -236,7 +348,7 @@ Scenario: fourteen project days wait two weeks for Balanced
 <summary>Scenario: seven untouched days give a Careful gate of 168 hours</summary>
 
 ```gherkin
-@test @planned @a_parent_absorbs_its_child_and_a_running_path_stays_locked
+@unit @passed @a_parent_absorbs_its_child_and_a_running_path_stays_locked
 Scenario: seven untouched days give a Careful gate of 168 hours
   Given the logs hint with untouched days 7
   When  assemble builds the logs row through gates
@@ -246,14 +358,66 @@ Scenario: seven untouched days give a Careful gate of 168 hours
 </details>
 
 <details>
+<summary>Scenario: seven untouched days don't give Careful a 24-hour gate (wrong)</summary>
+
+```gherkin
+@test @refuted @refuted_untouched_careful_day
+Scenario: seven untouched days don't give Careful a 24-hour gate (wrong)
+  Given an open hint with untouched days 7
+  When  gates reads the hint
+  Then  Careful is Some(24)
+```
+
+</details>
+
+<details>
+<summary>Scenario: fourteen project days wait 336 hours with no Careful gate</summary>
+
+```gherkin
+@test @proved @spot_project_fourteen_days
+Scenario: fourteen project days wait 336 hours with no Careful gate
+  Given an open hint with project days 14
+  When  gates reads the hint
+  Then  it returns None, Some(336), Some(1) and false
+```
+
+</details>
+
+<details>
+<summary>Scenario: fourteen project days give Balanced a 24-hour gate (wrong)</summary>
+
+```gherkin
+@test @refuted @refuted_project_balanced_day
+Scenario: fourteen project days give Balanced a 24-hour gate (wrong)
+  Given an open hint with project days 14
+  When  gates reads the hint
+  Then  Balanced is Some(24)
+```
+
+</details>
+
+<details>
 <summary>Scenario: a very large day count saturates</summary>
 
 ```gherkin
-@test @planned @spot_days_saturate
+@test @proved @spot_days_saturate
 Scenario: a very large day count saturates
   Given an open hint with untouched days 200000000
   When  gates reads the hint
   Then  it returns Some(4294967295), Some(24), Some(1) and false
+```
+
+</details>
+
+<details>
+<summary>Scenario: the smallest day count past u32::MAX hours saturates</summary>
+
+```gherkin
+@test @proved @spot_days_saturate_edge
+Scenario: the smallest day count past u32::MAX hours saturates
+  Given an open hint with untouched days 178956971
+  When  gates reads the hint
+  Then  Careful is Some(4294967295)
 ```
 
 </details>
@@ -272,7 +436,30 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+
+```rust
+fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
+    ensures
+        blocks_spec(*hint) ==> r == (None::<u32>, None::<u32>, None::<u32>, true),
+        !blocks_spec(*hint) ==> r.2 == Some(1u32) && !r.3,
+        (r.0, r.1) matches (Some(careful), Some(balanced)) ==> balanced <= careful,
+        !blocks_spec(*hint) && hint.untouched_days is Some ==> r.0 == Some(sat_hours(hint.untouched_days->0))
+            && r.1 == Some(if sat_hours(hint.untouched_days->0) < 24 { sat_hours(hint.untouched_days->0) } else { 24u32 }),
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is Some ==> r.0 is None
+            && r.1 == Some(sat_hours(hint.project_days->0)),
+        // An open hint with no day field waits 24 hours for Balanced.
+        !blocks_spec(*hint) && hint.untouched_days is None && hint.project_days is None ==> r.0 is None
+            && r.1 == Some(24u32),
+```
+
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+
+```rust
+spec fn blocks_spec(hint: Hint) -> bool {
+    hint.list_only || hint.tier@ != "regenerable"@
+}
+```
 
 **Tests**
 
@@ -280,7 +467,7 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a build folder idle two hours is not ticked at Balanced</summary>
 
 ```gherkin
-@test @planned @project_days_wait_for_balanced_and_a_fresh_build_waits
+@unit @passed @project_days_wait_for_balanced_and_a_fresh_build_waits
 Scenario: a build folder idle two hours is not ticked at Balanced
   Given the cargo-target hint with no day field and a build row idle 2 hours
   When  assemble builds the row through gates

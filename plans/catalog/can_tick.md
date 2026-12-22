@@ -28,7 +28,7 @@ Scope: the body of `can_tick` in `src/catalog.rs`. Precondition: none. The funct
 ## Decisions
 
 - **Which tool checks this function?** Verus, in place, in `src/catalog.rs`. This is the default Rust backend. The first probe failed because it copied `catalog.rs` without `scan.rs`. That is a probe setup error, not a refusal of the code. (Assumed decision.)
-- **May planning edit the source?** The request says "plan only". The plan changes only documentation. The Verus contract below is `// proposed` and is not in the source yet. Until the owner agrees, the plan stays in draft.
+- **May planning edit the source?** Options: documentation only, or contracts and Verus setup in `src/catalog.rs` and `Cargo.toml`. **Answer:** Add the contracts to `catalog.rs` and `Cargo.toml`, then run the checks. [chat, 22 Dec 15:42 UTC](pdd-chat:pk2533436e?at=2026-12-22T15%3A42%3A44.271Z)
 
 # Entrypoints
 
@@ -41,10 +41,9 @@ Scope: the body of `can_tick` in `src/catalog.rs`. Precondition: none. The funct
 <details>
 <summary>Formal spec</summary>
 
-Not written yet. Proposed contract for `src/catalog.rs`:
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
 
 ```rust
-// proposed
 pub fn can_tick(leaf: &Leaf) -> (r: bool)
     ensures
         // A locked item never ticks.
@@ -70,7 +69,15 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
+
+```rust
+pub fn can_tick(leaf: &Leaf) -> (r: bool)
+    ensures
+        // A locked item never ticks.
+        leaf.locked ==> !r,
+        r == (!leaf.locked && (leaf.careful is Some || leaf.balanced is Some || leaf.aggressive is Some)),
+```
 
 **Tests**
 
@@ -78,11 +85,37 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: a running VM folder is locked</summary>
 
 ```gherkin
-@test @planned @a_parent_absorbs_its_child_and_a_running_path_stays_locked
+@unit @passed @a_parent_absorbs_its_child_and_a_running_path_stays_locked
 Scenario: a running VM folder is locked
   Given a catalog row for a path that a running command uses
   When  can_tick reads the row
   Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a locked row with open gates can't tick</summary>
+
+```gherkin
+@test @proved @spot_locked_no_tick
+Scenario: a locked row with open gates can't tick
+  Given a locked leaf with idle 500 hours and gates Some(24), Some(24), Some(1)
+  When  can_tick reads the leaf
+  Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a locked row can tick (wrong)</summary>
+
+```gherkin
+@test @refuted @refuted_locked_ticks
+Scenario: a locked row can tick (wrong)
+  Given a locked leaf with idle 500 hours and gates Some(24), Some(24), Some(1)
+  When  can_tick reads the leaf
+  Then  it returns true
 ```
 
 </details>
@@ -102,7 +135,15 @@ flowchart LR
 
 **Formal spec**
 
-Not written yet. See the proposed contract above.
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
+
+```rust
+pub fn can_tick(leaf: &Leaf) -> (r: bool)
+    ensures
+        leaf.locked ==> !r,
+        // An unlocked item with at least one gate can tick.
+        r == (!leaf.locked && (leaf.careful is Some || leaf.balanced is Some || leaf.aggressive is Some)),
+```
 
 **Tests**
 
@@ -110,11 +151,24 @@ Not written yet. See the proposed contract above.
 <summary>Scenario: an unlocked row with no gate stays locked</summary>
 
 ```gherkin
-@test @planned @spot_no_gate_no_tick
+@test @proved @spot_no_gate_no_tick
 Scenario: an unlocked row with no gate stays locked
   Given a leaf with locked false and careful, balanced and aggressive all None
   When  can_tick reads the leaf
   Then  it returns false
+```
+
+</details>
+
+<details>
+<summary>Scenario: a row with only an Aggressive gate can tick</summary>
+
+```gherkin
+@test @proved @spot_aggressive_only_gate
+Scenario: a row with only an Aggressive gate can tick
+  Given an unlocked leaf with idle 5 hours and gates None, None, Some(1)
+  When  can_tick reads the leaf
+  Then  it returns true
 ```
 
 </details>
