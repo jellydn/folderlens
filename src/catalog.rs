@@ -153,16 +153,29 @@ pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
     if !can_tick(leaf) {
         return false;
     }
-    let gates = match level {
-        Level::None => [None, None, None],
-        Level::Careful => [leaf.careful, None, None],
-        Level::Balanced => [leaf.careful, leaf.balanced, None],
-        Level::Aggressive => [leaf.careful, leaf.balanced, leaf.aggressive],
-    };
-    gates
-        .into_iter()
-        .flatten()
-        .any(|hours| leaf.idle_h >= hours)
+    // Verus can't read `[..].into_iter().flatten().any(..)`, so each level names the gates it reads.
+    let idle = leaf.idle_h;
+    match level {
+        Level::None => false,
+        Level::Careful => gate_open_at(leaf.careful, idle),
+        Level::Balanced => gate_open_at(leaf.careful, idle) || gate_open_at(leaf.balanced, idle),
+        Level::Aggressive => {
+            gate_open_at(leaf.careful, idle)
+                || gate_open_at(leaf.balanced, idle)
+                || gate_open_at(leaf.aggressive, idle)
+        }
+    }
+}
+
+/// Tells if one gate is open: it is `Some(hours)` and the idle hours are at least `hours`.
+fn gate_open_at(gate: Option<u32>, idle_h: u32) -> (r: bool)
+    ensures
+        r == gate_open(gate, idle_h),
+{
+    match gate {
+        Some(hours) => idle_h >= hours,
+        None => false,
+    }
 }
 
 /// For one leaf, each higher level ticks every row a lower level ticks.
