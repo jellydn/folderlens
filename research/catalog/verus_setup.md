@@ -28,10 +28,9 @@
 ## Check results
 
 - `pdd-kit tool verus trust --crate . --files src/catalog.rs,src/verus_specs.rs`: exit 0, "trust account: justified". All 6 refuted twins fail, as they must.
-- `pdd-kit tool verus mutate --kind spec` on `src/catalog.rs`: 30 mutants, 22 killed, 4 survived, 4 unviable, score 85%. The 4 survivors are claimed equivalent: `u32::MAX % 24 == 15`, so `>` and `>=` agree in `sat_hours`; at 24 both branches of the Balanced `if` give 24; and `balanced <= careful` follows from the untouched-days clause. `spec-quality` reports PENDING REVIEW until an independent reviewer confirms these claims.
+- `pdd-kit tool verus mutate --kind spec` on `src/catalog.rs` after the `auto_tick` change: 30 mutants of 95 sites, 18 killed, 2 survived, 10 unviable, score 90%. Both survivors are claimed equivalent: `u32::MAX % 24 == 15`, so `>` and `>=` agree in `sat_hours`; and at 24 both branches of the Balanced `if` give 24. `spec-quality` reports PENDING REVIEW until an independent reviewer confirms these claims.
 - `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets` pass.
 
 ## Still to do before ready to prove
 
 - Two independent reviewers from model families other than Claude, and their confirmation of the 4 equivalence claims.
-- A full mutation run on the final source, then `spec-quality`.
