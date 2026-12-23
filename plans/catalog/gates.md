@@ -40,7 +40,7 @@ Scope: the body of `gates` in `src/catalog.rs`, with `blocks` as its callee. Pre
 
 # Entrypoints
 
-## 1. `catalog::gates(hint)` → [`gates`](https://github.com/jellydn/folderlens/blob/3fc7e26e846ef663cb490b097700afe4ed87b0cc/src/catalog.rs#L414-L426)
+## 1. `catalog::gates(hint)` → [`gates`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L546)
 
 - **Description:** It returns the Careful, Balanced and Aggressive gates for a hint, and true when the hint is blocked.
 
@@ -49,7 +49,7 @@ Scope: the body of `gates` in `src/catalog.rs`, with `blocks` as its callee. Pre
 <details>
 <summary>Formal spec</summary>
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -70,7 +70,7 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
             && r.1 == Some(24u32),
 ```
 
-[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L86-L88)
 
 ```rust
 spec fn blocks_spec(hint: Hint) -> bool {
@@ -78,7 +78,7 @@ spec fn blocks_spec(hint: Hint) -> bool {
 }
 ```
 
-[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L91-L93)
+[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L91-L93)
 
 ```rust
 spec fn sat_hours(days: u32) -> u32 {
@@ -86,7 +86,7 @@ spec fn sat_hours(days: u32) -> u32 {
 }
 ```
 
-[`src/catalog.rs:474-477`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L474-L477)
+[`src/catalog.rs:487-490`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L487-L490)
 
 ```rust
 fn blocks(hint: &Hint) -> (r: bool)
@@ -112,7 +112,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -129,7 +129,7 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
             && r.1 == Some(24u32),
 ```
 
-[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L86-L88)
 
 ```rust
 spec fn blocks_spec(hint: Hint) -> bool {
@@ -179,7 +179,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -196,7 +196,7 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
             && r.1 == Some(24u32),
 ```
 
-[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L86-L88)
 
 ```rust
 spec fn blocks_spec(hint: Hint) -> bool {
@@ -234,7 +234,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -296,7 +296,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -313,7 +313,7 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
             && r.1 == Some(24u32),
 ```
 
-[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L86-L88)
 
 ```rust
 spec fn blocks_spec(hint: Hint) -> bool {
@@ -321,7 +321,7 @@ spec fn blocks_spec(hint: Hint) -> bool {
 }
 ```
 
-[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L91-L93)
+[`src/catalog.rs:91-93`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L91-L93)
 
 ```rust
 spec fn sat_hours(days: u32) -> u32 {
@@ -436,7 +436,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:504-519`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L504-L519)
+[`src/catalog.rs:517-532`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L517-L532)
 
 ```rust
 fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
@@ -453,7 +453,7 @@ fn gates(hint: &Hint) -> (r: (Option<u32>, Option<u32>, Option<u32>, bool))
             && r.1 == Some(24u32),
 ```
 
-[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L86-L88)
+[`src/catalog.rs:86-88`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L86-L88)
 
 ```rust
 spec fn blocks_spec(hint: Hint) -> bool {

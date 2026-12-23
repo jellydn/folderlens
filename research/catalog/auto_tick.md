@@ -18,4 +18,4 @@
 
 - Verus proves `auto_tick` in place against `ticks_at`, with `can_tick`'s contract as its callee contract.
 - `lemma_ticks_monotonic` is a `proof fn` beside `auto_tick`. It unfolds `ticks_at` for the three levels. Z3 should close it with no hints.
-- If Verus refuses the iterator chain, change only that expression to an explicit `match` on `level`. The owner must agree first.
+- Verus refused the iterator chain, so the body now uses an explicit `match` on `level` and the helper `gate_open_at`, which Verus verifies against `gate_open`.

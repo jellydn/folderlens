@@ -37,11 +37,11 @@ Scope: the body of `auto_tick` in `src/catalog.rs`, with `can_tick` as a checked
 - **Which tool checks this function?** Verus, in place. (Assumed decision.)
 - **Is `blocks` trusted?** Yes. vstd has no spec for comparing a `String` with a `&str`. A probe of `r == (tier@ != "regenerable"@)` failed its postcondition. (Assumed decision.)
 - **Is monotonic ticking about one row or about the whole list?** The plan states it for one row at fixed idle hours: if Careful ticks it, Balanced ticks it, and if Balanced ticks it, Aggressive ticks it. This holds for any gate values, also when balanced is greater than careful. (Assumed decision.)
-- **Does the iterator chain stay?** Verus refuses it: "`core::iter::adapters::flatten::Flatten` is not supported" and "`core::array::iter::IntoIter` is not supported". The plan proposes to change that expression alone to an explicit `match` on the level, with a small gate helper. A probe of that form verified. The owner must agree before the proof step. (Still open.)
+- **Does the iterator chain stay?** Verus refuses it: "`core::iter::adapters::flatten::Flatten` is not supported" and "`core::array::iter::IntoIter` is not supported". Options: keep the chain and trust the body, or change that expression alone to an explicit `match` on the level with the helper `gate_open_at`. **Answer:** Change `auto_tick` to the `match` form and keep the contract as is. [chat, 23 Dec 03:08 UTC](pdd-chat:pk3aa922e9?at=2026-12-23T03%3A08%3A27.661Z)
 
 # Entrypoints
 
-## 1. `catalog::auto_tick(leaf, level)` → [`auto_tick`](https://github.com/jellydn/folderlens/blob/3fc7e26e846ef663cb490b097700afe4ed87b0cc/src/catalog.rs#L90-L103)
+## 1. `catalog::auto_tick(leaf, level)` → [`auto_tick`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L168)
 
 - **Description:** It returns true when the row can tick and one gate that the level reads is open.
 
@@ -50,7 +50,7 @@ Scope: the body of `auto_tick` in `src/catalog.rs`, with `can_tick` as a checked
 <details>
 <summary>Formal spec</summary>
 
-[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L151)
 
 ```rust
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
@@ -63,7 +63,7 @@ pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
         r == ticks_at(*leaf, level),
 ```
 
-[`src/catalog.rs:169-173`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L169-L173)
+[`src/catalog.rs:182-186`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L182-L186)
 
 ```rust
 pub proof fn lemma_ticks_monotonic(leaf: Leaf)
@@ -73,7 +73,7 @@ pub proof fn lemma_ticks_monotonic(leaf: Leaf)
         ticks_at(leaf, Level::Balanced) ==> ticks_at(leaf, Level::Aggressive),
 ```
 
-[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L116-L126)
 
 ```rust
 pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
@@ -89,7 +89,7 @@ pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
 }
 ```
 
-[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L108-L113)
 
 ```rust
 pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {
@@ -118,7 +118,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L151)
 
 ```rust
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
@@ -171,7 +171,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L151)
 
 ```rust
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
@@ -213,7 +213,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L151)
 
 ```rust
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
@@ -224,7 +224,7 @@ pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
         r == ticks_at(*leaf, level),
 ```
 
-[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L116-L126)
 
 ```rust
 pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
@@ -240,7 +240,7 @@ pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
 }
 ```
 
-[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L108-L113)
 
 ```rust
 pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {
@@ -334,7 +334,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L144-L151)
+[`src/catalog.rs:144-151`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L144-L151)
 
 ```rust
 pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
@@ -344,7 +344,7 @@ pub fn auto_tick(leaf: &Leaf, level: Level) -> (r: bool)
         r == ticks_at(*leaf, level),
 ```
 
-[`src/catalog.rs:169-173`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L169-L173)
+[`src/catalog.rs:182-186`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L182-L186)
 
 ```rust
 pub proof fn lemma_ticks_monotonic(leaf: Leaf)
@@ -354,7 +354,7 @@ pub proof fn lemma_ticks_monotonic(leaf: Leaf)
         ticks_at(leaf, Level::Balanced) ==> ticks_at(leaf, Level::Aggressive),
 ```
 
-[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L116-L126)
+[`src/catalog.rs:116-126`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L116-L126)
 
 ```rust
 pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
@@ -370,7 +370,7 @@ pub open spec fn ticks_at(leaf: Leaf, level: Level) -> bool {
 }
 ```
 
-[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L108-L113)
+[`src/catalog.rs:108-113`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L108-L113)
 
 ```rust
 pub open spec fn gate_open(gate: Option<u32>, idle_h: u32) -> bool {

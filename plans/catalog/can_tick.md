@@ -32,7 +32,7 @@ Scope: the body of `can_tick` in `src/catalog.rs`. Precondition: none. The funct
 
 # Entrypoints
 
-## 1. `catalog::can_tick(leaf)` → [`can_tick`](https://github.com/jellydn/folderlens/blob/3fc7e26e846ef663cb490b097700afe4ed87b0cc/src/catalog.rs#L86-L88)
+## 1. `catalog::can_tick(leaf)` → [`can_tick`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L131-L139)
 
 - **Description:** It returns true only for an unlocked row that has at least one level gate.
 
@@ -41,7 +41,7 @@ Scope: the body of `can_tick` in `src/catalog.rs`. Precondition: none. The funct
 <details>
 <summary>Formal spec</summary>
 
-[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L131-L136)
 
 ```rust
 pub fn can_tick(leaf: &Leaf) -> (r: bool)
@@ -69,7 +69,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L131-L136)
 
 ```rust
 pub fn can_tick(leaf: &Leaf) -> (r: bool)
@@ -135,7 +135,7 @@ flowchart LR
 
 **Formal spec**
 
-[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/4589b3e76fc49d61bd7a2a5cd9e3973cfd157710/src/catalog.rs#L131-L136)
+[`src/catalog.rs:131-136`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L131-L136)
 
 ```rust
 pub fn can_tick(leaf: &Leaf) -> (r: bool)

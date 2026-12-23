@@ -13,6 +13,7 @@
 - `pdd-kit tool verus install` installed Verus 0.2026.11.29.f823b28. `rustup component add rust-src --toolchain 1.100.0-aarch64-apple-darwin` added the standard library source that the trust account reads.
 - `pdd-kit tool verus scaffold --crate .` added `vstd`, `[package.metadata.verus]` and the cfg lint to `Cargo.toml`, and `src/verus_specs.rs`.
 - `tests/opencode_continuation.rs` imports `vstd::prelude::*`, because Verus compiles every test crate.
+- `auto_tick` now uses an explicit `match` on the level with the verified helper `gate_open_at`, as the owner approved. The contract did not change.
 - `can_tick`, `auto_tick` and `gates` carry their contracts as planning stubs (`external_body`). `blocks` is trusted.
 - The repository's `target` link pointed to a folder that did not exist. Creating that folder fixed the build.
 - The trust account reads the build tools from `PATH`. mise shims made it fail. The checks ran with the mise folders taken off `PATH`.
@@ -34,4 +35,3 @@
 
 - Two independent reviewers from model families other than Claude, and their confirmation of the 4 equivalence claims.
 - A full mutation run on the final source, then `spec-quality`.
-- The owner's answer on the `auto_tick` iterator change.

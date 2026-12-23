@@ -79,9 +79,9 @@ Proposed spec function: a day count times 24, or `u32::MAX` when that product is
 ## Trusted Computing Base
 
 **Leaf values from `leaf_view`** *(assumed)*:
-The proofs take each `Leaf` as given. They do not check how `main.rs` sets `locked` for Unlock or always-protected roots. → [`src/main.rs:410-425`](https://github.com/jellydn/folderlens/blob/3fc7e26e846ef663cb490b097700afe4ed87b0cc/src/main.rs#L410-L425)
+The proofs take each `Leaf` as given. They do not check how `main.rs` sets `locked` for Unlock or always-protected roots. → [`src/main.rs:413-428`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/main.rs#L413-L428)
 
 **String comparison in `blocks`** *(assumed)*:
-Until a probe shows Verus reads `hint.tier != "regenerable"`, the proofs assume that `blocks` returns `list_only || tier != "regenerable"`. → [`src/catalog.rs:396-398`](https://github.com/jellydn/folderlens/blob/3fc7e26e846ef663cb490b097700afe4ed87b0cc/src/catalog.rs#L396-L398)
+Verus can't check `hint.tier != "regenerable"`, so the proofs assume that `blocks` returns `list_only || tier != "regenerable"`. → [`src/catalog.rs:483-493`](https://github.com/jellydn/folderlens/blob/8a76ba97c97069f3d094476cf6b4d00f5117631a/src/catalog.rs#L483-L493)
 
 </details>
