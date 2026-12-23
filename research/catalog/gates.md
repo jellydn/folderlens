@@ -11,7 +11,7 @@
 ## Rationale
 
 - `balanced <= careful` holds only in the untouched-days branch. The other branches give `careful = None`, so the rule holds there with nothing to compare.
-- Spec gap: with days 0, the result is `Some(0), Some(0), Some(1)`. Aggressive then waits longer than Balanced. This does not break `auto_tick`'s monotonic rule. It does break the module comment "Aggressive waits an hour" as an upper bound on the others.
+- With days 0, the result is `Some(0), Some(0), Some(1)`. Aggressive then waits longer than Balanced. The owner accepted this: Aggressive may wait longer than Balanced. It does not break `auto_tick`'s monotonic rule.
 - "saturating_mul does not overflow" is true by definition. The useful rule is the exact value `min(days × 24, u32::MAX)`. At 178,956,971 days or more, Careful waits `u32::MAX` hours.
 - "A blocked hint gets no gates" here is about the returned tuple. That the row ends up locked also needs `assemble`, which is outside this plan.
 

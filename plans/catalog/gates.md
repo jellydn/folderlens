@@ -36,7 +36,7 @@ Scope: the body of `gates` in `src/catalog.rs`, with `blocks` as its callee. Pre
 - **May planning edit the source?** Options: documentation only, or contracts and Verus setup in `src/catalog.rs` and `Cargo.toml`. **Answer:** Add the contracts to `catalog.rs` and `Cargo.toml`, then run the checks. [chat, 22 Dec 15:42 UTC](pdd-chat:pk2533436e?at=2026-12-22T15%3A42%3A44.271Z)
 - **Does a module-private helper get its own plan?** `gates` is private to `catalog`. The owner named it, so it gets its own pair. Its callers are `assemble` and, through it, `load_live` and `refresh_live`. (Assumed decision.)
 - **What does "saturating_mul does not overflow" promise?** `saturating_mul` can't wrap by its definition. The plan states the stronger rule: the hour count is exactly `min(days × 24, u32::MAX)`. (Assumed decision.)
-- **Must Aggressive wait no longer than Balanced?** With untouched or project days 0, Balanced waits 0 hours and Aggressive waits 1 hour. `auto_tick` still ticks monotonically, because a higher level reads every lower gate. Today `RULES` uses only 7 and 14 days. (Still open.)
+- **Must Aggressive wait no longer than Balanced?** Options: yes, and require day counts of at least 1; or no, and keep the current gates. With untouched or project days 0, Balanced waits 0 hours and Aggressive waits 1 hour. `auto_tick` still ticks monotonically, because a higher level reads every lower gate. **Answer:** Aggressive may wait longer than Balanced. Keep the current gates. [chat, 23 Dec 07:21 UTC](pdd-chat:pk5cd42190?at=2026-12-23T07%3A21%3A42.957Z)
 
 # Entrypoints
 
@@ -278,8 +278,6 @@ Scenario: Balanced waits longer than Careful (wrong)
 ```
 
 </details>
-
-Still open: must Aggressive also wait no longer than Balanced? Until someone answers, the plan assumes no, because days 0 gives Balanced 0 and Aggressive 1.
 
 </details>
 
