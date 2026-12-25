@@ -47,7 +47,7 @@ jobs:
             { print }
           ' RELEASE_NOTES.md > target/release/notes.md
       - name: Publish release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3
         with:
           body_path: target/release/notes.md
           prerelease: ${{ contains(github.ref_name, '-') }}
