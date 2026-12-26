@@ -48,6 +48,8 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/githubnext/pdd-kit/a9abb629c423c3eabfc37488acf98af2697f01c0/scripts/install.sh | bash -s -- --version 0.0.17 --minimal
           "$HOME/.local/bin/pdd-kit" tool verus install
+          # The pinned Verus runs on this rustup toolchain. Change it when the Verus pin changes.
+          rustup toolchain install 1.100.0 --profile minimal --component rust-src
       # Verifies src/tick_rules.rs and fails when a proof breaks or an unverified impl lacks a TRUSTED comment.
       - name: Verus proof and trust gate
         run: |
