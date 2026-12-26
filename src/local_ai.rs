@@ -43,6 +43,7 @@ impl ApiKey {
     }
 }
 
+// TRUSTED: hides the key in debug output; no proven code formats ApiKey.
 impl std::fmt::Debug for ApiKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("ApiKey(***)")

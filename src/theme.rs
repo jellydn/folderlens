@@ -151,6 +151,7 @@ pub fn scope(theme: Theme) -> Scope {
     Scope(CURRENT.with(|current| current.replace(theme)))
 }
 
+// TRUSTED: restores the previous theme for the thread; no proven code reads Scope.
 impl Drop for Scope {
     fn drop(&mut self) {
         CURRENT.with(|current| current.set(self.0));

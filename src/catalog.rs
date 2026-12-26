@@ -9,6 +9,7 @@
 #[path = "scan.rs"]
 mod scan;
 
+use crate::tick_rules;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,13 +17,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const MIN_GROUP_BYTES: u64 = 50_000_000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Level {
-    None,
-    Careful,
-    Balanced,
-    Aggressive,
-}
+pub use crate::tick_rules::Level;
 
 #[derive(Clone, Debug)]
 pub struct Leaf {
@@ -84,23 +79,18 @@ struct Row {
 }
 
 pub fn can_tick(leaf: &Leaf) -> bool {
-    !leaf.locked && (leaf.careful.is_some() || leaf.balanced.is_some() || leaf.aggressive.is_some())
+    tick_rules::can_tick(leaf.locked, leaf.careful, leaf.balanced, leaf.aggressive)
 }
 
 pub fn auto_tick(leaf: &Leaf, level: Level) -> bool {
-    if !can_tick(leaf) {
-        return false;
-    }
-    let gates = match level {
-        Level::None => [None, None, None],
-        Level::Careful => [leaf.careful, None, None],
-        Level::Balanced => [leaf.careful, leaf.balanced, None],
-        Level::Aggressive => [leaf.careful, leaf.balanced, leaf.aggressive],
-    };
-    gates
-        .into_iter()
-        .flatten()
-        .any(|hours| leaf.idle_h >= hours)
+    tick_rules::auto_tick(
+        leaf.locked,
+        leaf.careful,
+        leaf.balanced,
+        leaf.aggressive,
+        leaf.idle_h,
+        level,
+    )
 }
 
 pub fn format_bytes(bytes: u64) -> String {
@@ -393,7 +383,7 @@ fn choose_hint(ids: &[String], hints: &HashMap<String, Hint>) -> Option<Hint> {
 }
 
 fn blocks(hint: &Hint) -> bool {
-    hint.list_only || hint.tier != "regenerable"
+    tick_rules::blocks(hint.list_only, &hint.tier)
 }
 
 fn tool_running(hint: &Hint, listing: &str) -> bool {
@@ -412,18 +402,12 @@ fn process_listed(listing: &str, name: &str) -> bool {
 }
 
 fn gates(hint: &Hint) -> (Option<u32>, Option<u32>, Option<u32>, bool) {
-    if blocks(hint) {
-        return (None, None, None, true);
-    }
-    if let Some(days) = hint.untouched_days {
-        let careful = days.saturating_mul(24);
-        let balanced = 24.min(careful);
-        return (Some(careful), Some(balanced), Some(1), false);
-    }
-    if let Some(days) = hint.project_days {
-        return (None, Some(days.saturating_mul(24)), Some(1), false);
-    }
-    (None, Some(24), Some(1), false)
+    tick_rules::gates(
+        hint.list_only,
+        &hint.tier,
+        hint.untouched_days,
+        hint.project_days,
+    )
 }
 
 fn ancestor_kept(path: &str, kept: &[String]) -> bool {

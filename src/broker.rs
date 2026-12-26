@@ -269,6 +269,7 @@ impl Broker {
     }
 }
 
+// TRUSTED: stops the broker and removes its socket; no proven code reads Broker.
 impl Drop for Broker {
     fn drop(&mut self) {
         self.stop();

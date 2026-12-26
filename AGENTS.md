@@ -12,6 +12,7 @@ The codebase map starts at [.planning/codebase/ARCHITECTURE.md](.planning/codeba
 - `cargo test --locked` — full tests, headless; one live disk/gauge test needs macOS.
 - `node --test tests/pi-reader.mjs` — Pi reader boundary with a harmless helper.
 - `cargo fmt --check && cargo clippy --locked --all-targets` — also run in CI.
+- `eval "$(pdd-kit tool env)" && node .github/pdd-kit/trust-gate.mjs verus --crate .` — Verus proof of `src/tick_rules.rs` and the trust gate, also run in CI. An unverified `Drop` or trait impl needs a `// TRUSTED: <why>` comment. Take mise shims off PATH first, or the gate refuses the build. After a PDD Kit or Verus update, rerun `pdd-kit tool verus trust-gate`.
 - `sh scripts/bundle.sh` — build `target/release/FolderLens.app`.
 - `sh scripts/release.sh` — sign, verify and package release assets under `target/release/assets`; no upload.
 - `cargo run -- --theme dark --scene ledger-example --snap shots/review-ledger.png` — headless panel shot. Add `--window settings` for Settings; `--list-scenes` lists scenes. `*-example` and `agent-error-details` use synthetic data; other panel scenes scan the real Mac.
