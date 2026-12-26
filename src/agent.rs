@@ -118,6 +118,7 @@ pub struct Job {
     labels: Option<crate::triage::Labels>,
 }
 
+// TRUSTED: cancels the worker and waits at most 2 s on its channel; no proven code reads Job.
 impl Drop for Job {
     fn drop(&mut self) {
         self.cancel();
@@ -436,6 +437,7 @@ struct Session {
     stderr: Option<mpsc::Receiver<()>>,
 }
 
+// TRUSTED: kills and reaps the provider process; no proven code reads Session.
 impl Drop for Session {
     fn drop(&mut self) {
         let _ = self.child.kill();

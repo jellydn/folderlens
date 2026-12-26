@@ -187,6 +187,7 @@ impl WorkDir {
     }
 }
 
+// TRUSTED: removes the private run's temp folder; no proven code reads WorkDir.
 impl Drop for WorkDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
